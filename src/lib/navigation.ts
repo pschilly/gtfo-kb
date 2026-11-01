@@ -28,17 +28,17 @@ export const navigation = [
       { title: 'How to Join', href: '/docs/membership/how-to-join' },
     ],
   },
-  {
-    title: 'Check Flight',
-    links: [
-      { title: 'Overview', href: '/docs/membership/check-flight' },
-      { title: 'Fixed Wing', href: '/docs/membership/check-flight/fixed-wing' },
-      {
-        title: 'Rotary Wing',
-        href: '/docs/membership/check-flight/rotary-wing',
-      },
-    ],
-  },
+  // {
+  //   title: 'Check Flight',
+  //   links: [
+  //     { title: 'Overview', href: '/docs/membership/check-flight' },
+  //     { title: 'Fixed Wing', href: '/docs/membership/check-flight/fixed-wing' },
+  //     {
+  //       title: 'Rotary Wing',
+  //       href: '/docs/membership/check-flight/rotary-wing',
+  //     },
+  //   ],
+  // },
   {
     title: 'Policies',
     links: [
