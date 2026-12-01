@@ -18,7 +18,7 @@ Per our [charter](/docs/charter), once per year the Task Force holds a **General
 
 A special election is held when a Director has either stepped down, or been removed from their seat prior to the end of their term. The process is the same - the only difference is when it occurs.
 
-Special Elections are called in order to fill seats that are vacant so as to ensure the business of the Task Force does not faulter.
+Special Elections are called in order to fill seats that are vacant so as to ensure the business of the Task Force does not falter.
 
 ## Election Process
 
@@ -30,6 +30,7 @@ One month prior to the **Annual General Meeting** at the monthly Council Meeting
 
 Each person who wishes to have their name put forth for nomination must first meet certain criteria:
 
+- You must be a member of the CORE roster;
 - You must hold a **minimum** of **Grade 5**
 - You must obtain four (4) vouches from other members. Two (2) of which may be from members of your specific squadron and the remaining two (2) must be from membership at large.
 
@@ -37,7 +38,7 @@ Once you have obtained the necessary vouches and are a minimum of Grade 5 - the 
 
 **What does that mean?**
 
-Qualifiying a potential nominee is as simple as ensuring the basic requriements are met, and more importantly ensuring that the nominee is **actually** aware as to what the commitments they are signing up for are so that they are entering this venture with all the information.
+Qualifying a potential nominee is as simple as ensuring the basic requirements are met, and more importantly ensuring that the nominee is **actually** aware as to what the commitments they are signing up for are so that they are entering this venture with all the information.
 
 ### Voting
 
@@ -53,6 +54,7 @@ A tally of the votes coming in will **not** be available until the actual electi
 
 #### Revisions
 
-| #     | Short Summary     | Date of Approval |
-| :---- | ----------------- | ---------------: |
-| 0.0.1 | Document Creation |        19 Jul 25 |
+| #     | Short Summary                 | Date of Approval |
+| :---- | ----------------------------- | ---------------: |
+| 0.0.1 | Document Creation             |        19 Jul 25 |
+| 0.0.2 | Updated Election Requirements |        30 Nov 26 |
