@@ -7,45 +7,29 @@ nextjs:
 ---
 
 {% callout title="Aerobraking & Flared Profile" type="note" %}
-The F-16C Viper utilizes a lightweight landing gear system. Pilots are expected to execute a gentle aerodynamic flare over the threshold, touch down on the main gear in the first 25% of the runway, and maintain a 13° nose-high aerobraking attitude.
+The F-16C Viper uses lightweight landing gear with a **flared** landing model (`flared_landing: true`). Cushion touchdown smoothly inside the first 25% of the runway and avoid floating long past the TDZ. Straight-in approaches are **not allowed**.
 {% /callout %}
 
 ## Supported Airframes
 
 - `F-16C_50` — DCS F-16C Block 50 Viper
 
----
-
-## Profile Highlights & Specifics
-
-### 1. Flared Landing Touchdown Engine (`flared_landing: true`)
-- **Aerodynamic Flare**: The Viper requires a smooth round-out and flare to cushion wheel contact sink rate below **-800 ft/min**.
-- **Touchdown Zone Awareness**: Floating in ground effect is permitted near the threshold, but touching down **long or deep (> 25% of runway)** with a very flat sink rate (shallower than **-50 ft/min**) triggers the `FLT` float penalty (-0.2 pts).
-
-### 2. High-Speed Approach Profile (145.0 kts)
-- Evaluated against a nominal final approach target of **145.0 knots** (±15 kt window, 130–160 kt acceptable range).
-
-### 3. Bank Angle Limits (Up to 75.0°)
-- Pattern turns and overhead breaks permit bank angles up to **75.0°** (well above the 60° civil limit, tailored for Air Force tactical recoveries).
-
----
-
 ## Key Parameters & Tolerances
 
 | Parameter | Value | Description |
 | :--- | :--- | :--- |
-| **Pattern Altitude Range** | `1,000 – 2,500 ft` | Standard Air Force overhead pattern floor |
-| **Downwind Spacing** | `0.7 – 2.0 NM` | Optimal Viper downwind lateral displacement |
-| **Max Bank Angle** | `75.0°` | High-performance tactical break bank limit |
-| **Max Turn G** | `3.5 G` | Pattern turn load factor ceiling |
-| **Final Glidepath Angle** | `3.0°` | Standard 3.0° glideslope |
-| **Target Approach Speed** | `145.0 kt` | Evaluated against 145 ± 15 kt |
-| **Hard Touchdown Limit** | `-800 ft/min` | Lightweight gear structural threshold |
-| **Float Touchdown Limit** | `> -50 ft/min` | Penalized when landing deep/long past TDZ |
-| **Touchdown Zone Target** | `3.0% – 25.0%` | First quarter of runway length |
-| **Touchdown Lineup Tolerance**| `15.0 m` | Lateral centerline offset limit |
-
----
+| **Straight-In Allowed** | `false` | Full overhead pattern required (`NO-PAT` if skipped). |
+| **Pattern Altitude Range** | `1,000 – 2,500 ft` | Nominal `2,500 ft` AGL corridor (`±300 ft` tolerance). |
+| **Downwind Alt Max Std / Spread** | `75 ft` / `250 ft` | Stability limits along downwind. |
+| **Downwind Spacing** | `0.7 – 2.0 NM` | Optimal Viper downwind lateral displacement. |
+| **Max Bank Angle / G** | `75.0°` / `3.5 G` | Tactical break bank limit. |
+| **Final Glidepath Angle** | `3.0°` | Standard 3.0° glideslope (`±80 ft` mean / `50 ft` RMS). |
+| **Final Lineup Mean / RMS** | `15.0 m` / `30.0 m` | Lateral deviation from extended centerline. |
+| **Target Approach Speed** | `145.0 kt` | Speed std dev `≤ 15.0 kt`. |
+| **Hard Touchdown Limit** | `−800 ft/min` | Triggers `HRL` (−0.8 pts). |
+| **Float Touchdown Limit** | `> −50 ft/min` | Penalized (`FLT`, −0.2 pts) when landing `LONG` / `DEEP`. |
+| **Touchdown Zone Target** | `3.0% – 25.0%` | Deep waveoff past `40.0%`. |
+| **Touchdown Lineup Tolerance** | `15.0 m` | Lateral centerline offset limit. |
 
 ## Complete Configuration (`F-16C_50.json`)
 
@@ -54,10 +38,18 @@ The F-16C Viper utilizes a lightweight landing gear system. Pilots are expected 
   "aircraft_type": "F-16C_50",
   "display_name": "F-16C Viper",
   "flared_landing": true,
+  "allow_straight_in": false,
   "pattern_alt_ft": 2500.0,
   "pattern_alt_min_ft": 1000.0,
   "pattern_alt_max_ft": 2500.0,
   "downwind_alt_tol_ft": 300.0,
+  "downwind_alt_max_std_ft": 75.0,
+  "downwind_alt_max_spread_ft": 250.0,
+  "upwind_alt_max_std_ft": 80.0,
+  "upwind_alt_max_spread_ft": 250.0,
+  "crosswind_alt_max_spread_ft": 500.0,
+  "base_alt_balloon_tol_ft": 150.0,
+  "final_glidepath_rms_tol_ft": 50.0,
   "downwind_spacing_min_nm": 0.7,
   "downwind_spacing_max_nm": 2.0,
   "max_turn_bank_deg": 75.0,

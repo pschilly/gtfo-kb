@@ -3,55 +3,36 @@ title: F-14 Tomcat Grading Parameters
 nextjs:
   metadata:
     title: F-14 Tomcat Grading Parameters
-    description: RSO recovery grading parameters, pattern profiles, and touchdown criteria for the F-14A, F-14B, and F-14BU Tomcat.
+    description: RSO and LSO recovery grading parameters, pattern profiles, and touchdown criteria for the F-14A, F-14B, and F-14BU Tomcat.
 ---
 
 {% callout title="Carrier Landing Gear Profile" type="note" %}
-The F-14 Tomcat is configured with carrier-style no-flare touchdown evaluation. Pilots must fly on-speed AOA (~135 kts) directly down the 3.0° glideslope onto the runway. Do not level off or hold off into an extended flare.
+The F-14 Tomcat is configured with carrier-style **no-flare** touchdown evaluation (`flared_landing: false`). Fly on-speed directly down the glideslope (`3.0°` airfield / `3.5°` carrier) without floating. Straight-in approaches are **not allowed**.
 {% /callout %}
 
 ## Supported Airframes
 
-This configuration profile applies to all Heatblur F-14 Tomcat variants in DCS World:
-- `F-14A-135-GR` — F-14A Tomcat (TF30 engines)
-- `F-14B` — F-14B Tomcat (F110 engines)
-- `F-14BU` — F-14B Upgrade (PTID / Sparrowhawk HUD)
-
----
-
-## Profile Highlights & Specifics
-
-### 1. Carrier Gear No-Flare Evaluation (`flared_landing: false`)
-- **Sturdy Gear Allowance**: The heavy carrier gear allows a hard landing limit of **-900 ft/min** (compared to -800 fpm on land-based fighters).
-- **Strict Float Penalty (`FLT`)**: Touching down with a sink rate shallower than **-50 ft/min** triggers the `FLT` penalty (-0.2 pts) unconditionally, reinforcing proper carrier landing technique on runway recoveries.
-
-### 2. Widened Downwind Spacing (0.8 – 2.2 NM)
-- Because of the Tomcat's gross landing weight, sweep-wing dirty aerodynamics, and higher turn inertia, the lateral downwind corridor is expanded to **0.8 – 2.2 NM** (vs 0.7 – 2.0 NM default).
-
-### 3. Aggressive Bank Limits (Up to 90.0°)
-- Supports military overhead tactical break turns with bank angles up to **90.0°** without triggering bank penalties.
-
-### 4. Approach Airspeed Target (135.0 kts)
-- Final approach speed is graded against a nominal target of **135.0 knots** (±15 kt window, 120–150 kt acceptable range).
-
----
+- `F-14A-135-GR` — Target final speed **`134.0 kt`**
+- `F-14B` — Target final speed **`132.0 kt`**
+- `F-14BU` — Target final speed **`132.0 kt`**
 
 ## Key Parameters & Tolerances
 
-| Parameter | Value | Standard Baseline Comparison |
+| Parameter | RSO (Airfield) | LSO (Carrier) |
 | :--- | :--- | :--- |
-| **Pattern Altitude Range** | `800 – 2,500 ft` | 800 ft floor accommodates tactical overhead patterns |
-| **Downwind Spacing** | `0.8 – 2.2 NM` | +0.2 NM wider corridor for swing-wing turns |
-| **Max Bank Angle** | `90.0°` | Expanded from 60° for tactical breaks |
-| **Max Turn G** | `3.5 G` | Standard load limit |
-| **Final Glidepath Angle** | `3.0°` | Standard 3.0° glideslope |
-| **Target Approach Speed** | `135.0 kt` | Evaluated against 135 ± 15 kt |
-| **Hard Touchdown Limit** | `-900 ft/min` | High-capacity carrier gear threshold |
-| **Float Touchdown Limit** | `> -50 ft/min` | Strict carrier-style float penalty |
-| **Touchdown Zone Target** | `3.0% – 25.0%` | First quarter of runway length |
-| **Touchdown Lineup Tolerance**| `15.0 m` | Lateral centerline offset limit |
-
----
+| **Straight-In Allowed** | `false` (`NO-PAT`) | `false` (`WO(NP)` = `0.0`) |
+| **Pattern Altitude** | `1,000 – 2,500 ft` (nom `1,500 ft`) | Initial `800 ft`, Break `800 ft`, DW `550 ft` |
+| **Turn Altitudes** | — | 90°: `450 ft` / 45°: `360 ft` |
+| **Initial Speed** | — | `350 kt` |
+| **Downwind Spacing** | `1.1 – 1.8 NM` | — |
+| **Groove Time Window** | — | `15.0 – 18.0 s` |
+| **Max Bank / G** | `90.0°` / `3.0 G` | `90.0°` / `3.0 G` |
+| **Final Glidepath** | `3.0°` (`±80 ft` mean / `50 ft` RMS) | Deck datum (`3.5°` CVN) |
+| **Final Lineup Mean / RMS** | `15.0 m` / `25.0 m` | Segment avg `±2.5 m` (drastic `±6.0 m`) |
+| **Target Approach Speed** | `134 kt` (F-14A) / `132 kt` (F-14B/BU) | Same |
+| **Sink Rate Target / Float / Hard** | `−720` / `−150` / `−1,250 fpm` | `−720` / `−150` / `−1,250 fpm` |
+| **Touchdown Centerline Tol.** | `15.0 m` | `6.0 m` |
+| **Tailhook Aft Offset** | — | `9.5 m` |
 
 ## Complete Configuration (`F-14B.json`)
 
@@ -60,24 +41,32 @@ This configuration profile applies to all Heatblur F-14 Tomcat variants in DCS W
   "aircraft_type": "F-14B",
   "display_name": "F-14B Tomcat",
   "flared_landing": false,
-  "pattern_alt_ft": 2500.0,
-  "pattern_alt_min_ft": 800.0,
+  "allow_straight_in": false,
+  "pattern_alt_ft": 1500.0,
+  "pattern_alt_min_ft": 1000.0,
   "pattern_alt_max_ft": 2500.0,
   "downwind_alt_tol_ft": 300.0,
-  "downwind_spacing_min_nm": 0.8,
-  "downwind_spacing_max_nm": 2.2,
+  "downwind_alt_max_std_ft": 75.0,
+  "downwind_alt_max_spread_ft": 250.0,
+  "upwind_alt_max_std_ft": 80.0,
+  "upwind_alt_max_spread_ft": 250.0,
+  "crosswind_alt_max_spread_ft": 500.0,
+  "base_alt_balloon_tol_ft": 150.0,
+  "final_glidepath_rms_tol_ft": 50.0,
+  "downwind_spacing_min_nm": 1.1,
+  "downwind_spacing_max_nm": 1.8,
   "max_turn_bank_deg": 90.0,
-  "max_turn_g": 3.5,
+  "max_turn_g": 3.0,
   "final_glidepath_deg": 3.0,
   "final_glidepath_tol_ft": 80.0,
   "threshold_crossing_height_ft": 50.0,
   "final_lineup_mean_tol_m": 15.0,
-  "final_lineup_rms_tol_m": 30.0,
-  "final_speed_target_kts": 135.0,
+  "final_lineup_rms_tol_m": 25.0,
+  "final_speed_target_kts": 132.0,
   "final_speed_max_std_kts": 15.0,
   "touchdown_centerline_tol_m": 15.0,
-  "sink_rate_hard_fpm": -900.0,
-  "sink_rate_float_fpm": -50.0,
+  "sink_rate_hard_fpm": -1250.0,
+  "sink_rate_float_fpm": -150.0,
   "tdz_min_pct": 3.0,
   "tdz_target_max_pct": 25.0,
   "tdz_long_max_pct": 40.0,
@@ -86,6 +75,16 @@ This configuration profile applies to all Heatblur F-14 Tomcat variants in DCS W
     "turn_max_pts": 1.0,
     "final_max_pts": 1.5,
     "touchdown_max_pts": 1.5
-  }
+  },
+  "tailhook_aft_m": 9.5,
+  "initial_alt_ft": 800.0,
+  "initial_speed_kts": 350.0,
+  "break_alt_ft": 800.0,
+  "downwind_alt_ft": 550.0,
+  "turn_90_alt_ft": 450.0,
+  "turn_45_alt_ft": 360.0,
+  "groove_time_min_s": 15.0,
+  "groove_time_max_s": 18.0,
+  "sink_rate_target_fpm": -720.0
 }
 ```

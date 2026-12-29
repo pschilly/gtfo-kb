@@ -134,8 +134,8 @@ export function GradeLookup({
           rows={2}
           placeholder={
             mode === 'rso'
-              ? 'e.g.  ATC GRADE: -- [2.4 / 5.0]   or   WO'
-              : 'e.g.  3.0 (OK)   or   2.5 B   or   5.0 _OK_'
+              ? 'e.g.  -- LO(DW) H(F) OF(TD) FLT [2.4 / 5.0]   or   WO'
+              : 'e.g.  (OK) 3WIRE _LULX_ HIC LOAR LIG   or   BOLTER'
           }
           className="w-full resize-y rounded-lg border border-stone-300 bg-stone-50 px-3 py-2 font-mono text-sm text-stone-900 placeholder:font-sans placeholder:text-stone-400 focus:border-stone-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950/50 dark:text-stone-100 dark:placeholder:text-stone-500"
         />

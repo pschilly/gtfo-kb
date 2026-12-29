@@ -3,204 +3,158 @@ title: Reading LSO Grading
 nextjs:
   metadata:
     title: Reading LSO Grading
-    description: A guide to understanding LSO (AIRBOSS) arrested landing grades — groove evaluation steps, deviation calls, wave-offs, wires and the results board.
+    description: A guide to understanding GTFO LSO carrier recovery grades — groove segments, deviation shorthand, wire catch rules, groove timing, and aircraft parameters.
 ---
 
 {% grade_lookup mode="lso" /%}
 
-{% callout title="Subject to Change" type="warning" %}
-These values describe the standard MOOSE AIRBOSS grading as it runs on the GTFO carrier. Tolerances and thresholds can change between DCS updates — if your results start showing something that doesn't match this guide, this page will be updated to keep up.
+{% callout title="Matches Live GTFO LSO Daemon" type="note" %}
+This page reflects the exact scoring rules, groove windows, deviation thresholds, and aircraft parameters enforced by the GTFO **LSO (`lso.py`)** carrier monitoring daemon.
 {% /callout %}
 
 ## Overview
 
-The **LSO (Landing Signal Officer)** — the **AIRBOSS** in DCS — is the person on the deck who watches you come in and decides whether you catch the wires or go around. In GTFO the carrier runs the standard MOOSE AIRBOSS, so the LSO grades every approach the same way a real carrier would, and the results are logged for every pilot.
+The **LSO (Landing Signal Officer)** daemon autonomously monitors carrier landing patterns and arrested recoveries / touch-and-goes across supported decks (`Nimitz CVN-70..75 / Stennis`, `Forrestal CV-59`, `LHA Tarawa / America`, `Kuznetsov`, `Essex`, and `Invincible`).
 
-For every pass the LSO:
+For every pass it generates a **3-tier debrief scorecard** containing:
 
-1. **Contacts you at abeam** — on a standard Case I approach you'll hear “Paddles, contact” as you cross abeam.
-2. **Calls the ball** — once you're in the groove the LSO tells you to “Call the ball”, you answer with your ball call (high, low, lined up, etc.), and the LSO answers “Roger ball”.
-3. **Grades the groove** — your position is sampled at fixed evaluation points all the way down the final approach and a grade is assigned for the whole pass.
+1. **LSO Scorecard Header** — overall letter grade, numerical score out of `5.0`, wire caught / pass type, NATOPS-style shorthand, wind over deck (WOD), groove time, and approach diagnostics.
+2. **Overhead Pattern Diagram** — top-down plot of your flight path relative to the angled deck and Final Bearing (FB).
+3. **Glideslope & Lineup Profile** — vertical descent against the deck's optical glideslope (standard `3.5°` on angled-deck carriers, `3.0°` on LHAs).
 
-Think of it as the most opinionated observer in the room: the LSO does not care how the rest of your sortie went. All it cares about is the last two minutes and whether you put the hooks through the wires.
+Every pass **starts at `5.0` points**. Penalties are subtracted for wire position, groove timing, segmented glideslope/lineup deviations, downwind altitude, turn overbank, and touchdown parameters.
 
-## Where in the Groove You're Graded
+---
 
-The approach is sampled at five evaluation steps, measured from the **rundown** (the end of the trap). You're graded at each one — so an approach that starts off but recovers gets graded on the recovery, and vice versa:
+## Groove Evaluation Segments
 
-| Step | Distance from Rundown | Name         | Notes                                                        |
-| :--- | :-------------------- | :----------- | :----------------------------------------------------------- |
-| `X`  | 0.75 NM (1,390 m)     | At the Start | First evaluation. The only step where `OS` (overshoot) is called. |
-| `IM` | 0.5 NM (926 m)        | In the Middle | Middle of the final groove.                                  |
-| `IC` | 0.25 NM (463 m)       | In Close     | From here to AR, wave-off thresholds apply.                  |
-| `AR` | 0.027 NM (50 m)       | At the Ramp  | Last evaluation before the wires.                            |
-| `IW` | at the landing spot   | In the Wires | The actual trap — which wires you caught is logged.          |
+The LSO evaluates your stabilized approach inside the **groove window**, which begins **`1,400 m` (~0.75 NM)** astern of the target arresting wire (`#3`) along the Final Bearing (`rx` = negative astern, `0` = target wire):
 
-The optimal approach the LSO is looking for is a **~3.5° glideslope** with **touchdown between the 2nd and 3rd wire**. Deck height and wire locations are factored into the math, so the numbers you should be flying stay the same on every carrier.
+| Segment | Distance from Wire #3 (`rx`) | Name | What Is Graded |
+| :---: | :---: | :--- | :--- |
+| `X` | `−1,400 m` to `−1,000 m` *(checks −2,000 m to −1,000 m)* | **At the Start** | Initial groove capture: average lineup (`ry`) and glideslope error. |
+| `IM` | `−1,000 m` to `−500 m` | **In the Middle** | Mid-groove stability: average lineup and glideslope error. |
+| `IC` | `−500 m` to `−150 m` | **In Close** | Close approach: average lineup and glideslope error. |
+| `AR` | `−150 m` to `0 m` | **At the Ramp** | Final segment over the ramp to wire #3. |
 
-## The Grading Calls
+---
 
-At each step the LSO calls out every deviation it sees, using standard carrier shorthand:
+## Shorthand Decoder
 
-| Call | Meaning                          | Notes                                                    |
-| :--- | :------------------------------- | :------------------------------------------------------- |
-| `LUL`| Lineup Left — left of the centerline |                                                          |
-| `LUR`| Lineup Right — right of the centerline |                                                       |
-| `H`  | Too high                         | Above the glideslope                                     |
-| `LO` | Too low                          | Below the glideslope                                     |
-| `F`  | Too fast                         | Over the target approach speed                           |
-| `SLO`| Too slow                         | Under the target approach speed                          |
-| `OS` | Overshoot                        | **Only called at X** — you came in wide of the groove start |
+The LSO attaches each segment tag (`X`, `IM`, `IC`, `AR`) directly to the deviation code. **Plain text** indicates a moderate error; **underscores (`_..._`)** indicate a major/drastic error.
 
-Advisory calls (they appear in the details but don't drive the grade):
+### Example Shorthand
 
-| Call  | Meaning                                             |
-| :---- | :-------------------------------------------------- |
-| `\`   | Glideslope fly-through **down** — you crossed the slope from above |
-| `/`   | Glideslope fly-through **up** — you crossed the slope from below   |
-| `DL`  | Drifting left                                        |
-| `DR`  | Drifting right                                       |
-| `AA`  | Angled approach — not square to the deck             |
+` (OK) 2WIRE _LULX_ HIC LOAR LIG HRD(TD) `
 
-### “A Little” vs “A Lot”
+* `(OK)` — Fair pass grade
+* `2WIRE` — Caught the 2-wire (slightly short)
+* `_LULX_` — Drastic lineup left at the start (`X`)
+* `HIC` — High on glideslope in close (`IC`)
+* `LOAR` — Low on glideslope at the ramp (`AR`)
+* `LIG` — Long in the groove (`> groove_time_max_s`)
+* `HRD(TD)` — Hard landing sink rate
 
-Every call comes with a qualifier that tells you how bad it was:
+### A. Segmented Groove Calls (`X`, `IM`, `IC`, `AR`)
 
-- **Parentheses — “a little”**: `(H)` means you were a little high. Minor.
-- **Underline — “a lot”**: `_H_` means you were a lot high. Major.
+| Code Pattern | Meaning | Condition (Segment Average) | Deduction |
+| :---: | :--- | :--- | :---: |
+| `LUL<SEG>` | Lineup Left | `ry < −2.5 m` left of deck centerline | **−0.2 pts** |
+| `_LUL<SEG>_` | Drastic Lineup Left | `ry < −6.0 m` left of deck centerline | **−0.4 pts** |
+| `LUR<SEG>` | Lineup Right | `ry > +2.5 m` right of deck centerline | **−0.2 pts** |
+| `_LUR<SEG>_` | Drastic Lineup Right | `ry > +6.0 m` right of deck centerline | **−0.4 pts** |
+| `H<SEG>` | High on Glideslope | Mean altitude `> +25.0 ft` above ideal slope | **−0.2 pts** |
+| `_H<SEG>_` | Very High on Glideslope | Mean altitude `> +50.0 ft` above ideal slope | **−0.4 pts** |
+| `LO<SEG>` | Low on Glideslope | Mean altitude `< −20.0 ft` below ideal slope | **−0.2 pts** |
+| `_LO<SEG>_` | Very Low on Glideslope | Mean altitude `< −40.0 ft` below ideal slope | **−0.5 pts** |
 
-So a details string like `IM:(LUL) IC:H IC:(F) AR:_LO_` reads as: a little left of line at the middle, a normal high and a little fast in close, and a **lot** low at the ramp.
+*(Replace `<SEG>` with `X`, `IM`, `IC`, or `AR` — e.g. `LURIM`, `_LOIC_`, `HAR`.)*
+
+### B. Wire Catch & Pass Type Calls
+
+On wire-equipped carriers (`num_wires > 0`, non-LHA), hook position is kinematically projected onto the deck relative to target **wire #3** (`rx = 0`):
+
+| Call | Pass Type | Hook Position vs. Wire #3 | Deduction & Grade Rule |
+| :---: | :--- | :--- | :--- |
+| `_1WIRE_` | **1-Wire Trap** | `≤ −18.3 m` (short, near ramp) | **−1.5 pts.** Can **never** earn `_OK_`, `OK`, or `(OK)`. Max `--` (capped at `2.0`), or `(C)` / `CUT` if unsafe deviations exist. |
+| `2WIRE` | **2-Wire Trap** | `−18.3 m` to `−6.1 m` | **−0.2 pts.** Slightly short of target. |
+| `3WIRE` | **3-Wire Trap** | `−6.1 m` to `+6.1 m` | **0.0 pts.** Target arresting wire trap. |
+| `4WIRE` | **4-Wire Trap** | `> +6.1 m` (long in wires) | **−0.3 pts.** Can **never** earn `_OK_` or `OK`. Max `(OK)` (capped at `2.5`). |
+| `HKU` | **Hook Up / T&G** | Hook up or touch-and-go | **0.0 pts.** No wire penalty. |
+| `T&G` | **Touch-and-Go** | LHA or non-arrested T&G | **0.0 pts.** |
+| `BOLTER` | **Bolter** | Past wire #4 without arresting | Fixed grade **`BOLTER`** with score **`1.0`**. |
+
+### C. Groove Timing Calls
+
+Groove time is measured from the first contiguous groove point within `1,400 m` of wire #3 to touchdown.
+
+| Call | Condition | Deduction |
+| :---: | :--- | :---: |
+| `SIG` | Groove time `< groove_time_min_s` (typically `15.0 s`; `12.0 s` F4U-1D) | **−0.3 pts** |
+| *(None)* | Inside optimal window (`15.0 – 18.0 s`; `12.0 – 18.0 s` F4U-1D) | **0.0 pts** |
+| `LIG` | Groove time `> groove_time_max_s` (`18.0 s`) | **−0.3 pts** |
+| *(Extra)* | Very long in groove (`> 25.0 s`) | **−0.3 pts** *(cumulative −0.6)* |
+| `XLIG` | Dangerously long in groove (`> 30.0 s`) — wave-off warranted | **−0.5 pts** *(cumulative −1.1)* |
+
+### D. Pattern, Turn & Touchdown Calls
+
+| Call | Condition | Deduction |
+| :---: | :--- | :---: |
+| `WO(NP)` | **No Overhead Pattern Tracked** — missing `BREAK`, `DOWNWIND`, or `ABEAM` leg (straight-in) | **Forced `WO` (`0.0 pts`)** |
+| `H(DW)` / `LO(DW)` | Mean downwind/abeam altitude `> ±150 ft` from airframe `downwind_alt_ft` | **−0.3 pts** |
+| `OB(T)` | Max bank angle in `BREAK` or `BASE` turn `> max_turn_bank_deg` | **−0.3 pts** |
+| `HRD(TD)` | Touchdown sink rate steeper than airframe `sink_rate_hard_fpm` | **−0.5 pts** |
+| `FLT` | Touchdown sink rate shallower than airframe `sink_rate_float_fpm` (when not hook-up) | **−0.2 pts** |
+| `LUL(TD)` / `LUR(TD)` | Touchdown lateral offset `> 6.0 m` from deck centerline | **−0.3 pts** |
+
+---
 
 ## The Grade Scale
 
-Once all the calls are in, the pass gets a single grade and a score out of 5.0:
+After applying deductions, the final score is clamped to `0.0 – 5.0` and mapped to a letter grade. Special overrides (`WO(NP)`, `BOLTER`, `1WIRE`, `4WIRE`) are applied before the normal brackets.
 
-| Grade | Symbol | Score | Meaning & Flight Quality                                                                                              |
-| :---- | :----: | :---- | :------------------------------------------------------------------------------------------------------------------- |
-| **Underlined OK** | `_OK_` | 5.0 | **The unicorn.** No deviation calls at any step — lined up, on the slope, on speed, all the way to the wires.        |
-| **OK**            | `OK`   | 4.0 | **Okay pass.** Only minor (parenthesized) deviations. Essentially on the money the whole way down.                   |
-| **Fair**          | `(OK)` | 3.0 | **Fair pass — the “normal” pass.** Normal deviations, no qualifiers. You made it, nothing to fix in a hurry.         |
-| **No Grade**      | `--`   | 2.0 | **No grade.** Larger (underlined) deviations — “a lot” off line, off the slope, or off speed.                         |
-| **Bolter**        | `B`    | 2.5 | **Landed, caught no wires** (wire `99` on the board). Usually fast, low, or the flare started too late.               |
-| **Pattern Wave-Off** | `WOP` | 2.0 | **Waved off in the pattern** — far off at abeam, early/late break, wrong speed; never reached the groove.             |
-| **Own Wave-Off**  | `OWO`  | 2.0 | **You waved yourself off** — you broke it because you knew it wasn't there.                                           |
-| **Technique Wave-Off** | `WO` | 1.0 | **Waved off in the final groove** — e.g. too far off the lineup or the glideslope inside the wave-off window.          |
-| **Long in the Groove** | `LIG` | 1.0 | **Extended downwind** — you flew the final longer than standard and the timing went to pot.                           |
-| **Cut Pass**      | `CUT`  | 0.0 | **Cut.** Waved off but landed anyway — or a V/STOL landing without being cleared to land.                              |
+| Grade | Symbol | Score Range | Meaning & Override Rules |
+| :--- | :---: | :---: | :--- |
+| **Underlined OK** | `_OK_` | **4.0 – 5.0** | **Exemplary pass.** Clean 3-wire (or minimal-error 2-wire) with tight groove control. Blocked on 1-wire and 4-wire. |
+| **OK** | `OK` | **3.0 – 3.9** | **Good, safe pass.** Minor deviations only. Blocked on 1-wire and 4-wire. |
+| **Fair** | `(OK)` | **2.0 – 2.9** | **Fair pass.** Moderate deviations, or max grade for a **4-wire** catch (capped at `2.5`). |
+| **No Grade** | `--` | **1.0 – 1.9** | **Below average.** Significant deviations, or max grade for a clean **1-wire** catch (capped at `2.0`). |
+| **Fair Cut** | `(C)` | **0.5 – 0.9** | **Cut pass.** Severe deductions or a **1-wire** catch paired with unsafe deviations. |
+| **Cut** | `CUT` | **≤ 1.0** | **Dangerous 1-wire cut.** 1-wire catch with major deviations and score `≤ 1.0`. |
+| **Bolter** | `BOLTER` | **1.0 (fixed)** | **Bolter.** Touched down past wire #4 without arresting. |
+| **Wave-Off** | `WO` | **0.0 – 0.4** | **Wave-off.** Score `< 0.5`, or **straight-in / no overhead pattern tracked** (`WO(NP)`, forced `0.0`). |
 
-{% callout title="Wave-Off vs Cut Pass" type="warning" %}
-A **WO** (technique wave-off) means the LSO made the call: you were outside the wave-off thresholds in the groove and in real life you'd be going around. A **CUT** means the pass was supposed to be cut but you put it down anyway — on a real deck that's an incident, not a grade.
+{% callout title="Straight-Ins Are Not Permitted on Carriers" type="warning" %}
+If you do not fly a CASE I overhead pattern containing at least one `BREAK`, `DOWNWIND`, or `ABEAM` leg, the LSO automatically grades the pass **`WO` (`0.0 pts`)** with shorthand **`WO(NP)`**.
 {% /callout %}
 
-## Wave-Off Conditions
+---
 
-Between **IC** (in close) and **AR** (at the ramp), the LSO waves you off (technique wave-off) when:
+## Carrier Aircraft Reference Parameters
 
-- **Lineup error** is more than **3.0°** to the left or right, **and/or**
-- **Glideslope error** is below **−1.2°** (a lot low) or above **+1.8°** (a lot high), **and/or**
-- **Angle of attack** is exceeded (only evaluated for TOPGUN-graduate skill level).
+All carrier-capable profiles in `gtfo-atc/aircraft_params/` specify the following target pattern and recovery parameters:
 
-Waves can also come from the pattern itself — **pattern wave-offs** are called for a bad break entry, an early or late break, being out of position at abeam, the ninety, wake issues, or a fouled deck (aircraft on the deck while you're between IM and IC).
+| Aircraft | Straight-In | Initial Alt / Spd | Break Alt | Downwind Alt | 90° / 45° Turn Alt | Groove Time | Target Spd | Sink Rate Target / Float / Hard | Max Bank / G |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **F/A-18C Hornet** | No | 800 ft / 350 kt | 800 ft | 550 ft | 450 ft / 360 ft | 15–18 s | 136 kt | −700 / −150 / −1,200 fpm | 90° / 3.0 G |
+| **F-14A-135-GR** | No | 800 ft / 350 kt | 800 ft | 550 ft | 450 ft / 360 ft | 15–18 s | 134 kt | −720 / −150 / −1,250 fpm | 90° / 3.0 G |
+| **F-14B / F-14BU** | No | 800 ft / 350 kt | 800 ft | 550 ft | 450 ft / 360 ft | 15–18 s | 132 kt | −720 / −150 / −1,250 fpm | 90° / 3.0 G |
+| **A-4E-C Skyhawk** | No | 800 ft / 300 kt | 600 ft | 600 ft | 450 ft / 360 ft | 15–18 s | 125 kt | −650 / −150 / −1,100 fpm | 45° / 3.0 G |
+| **AV-8B Harrier II** | No | 800 ft / 300 kt | 600 ft | 600 ft | 450 ft / 360 ft | 15–18 s | 120 kt | −600 / −100 / −900 fpm | 45° / 3.0 G |
+| **Su-33 Flanker-D** | No | 800 ft / 350 kt | 600 ft | 600 ft | 450 ft / 360 ft | 15–18 s | 130 kt | −700 / −150 / −1,200 fpm | 45° / 3.0 G |
+| **F4U-1D Corsair** | No | 800 ft / 200 kt | 600 ft | 600 ft | 400 ft / 300 ft | 12–18 s | 95 kt | −500 / −100 / −1,000 fpm | 45° / 3.0 G |
 
-## Time in the Groove
+*(Note: Altitudes are above deck elevation. Tailhook-to-CG aft offset used for wire grading is `9.5 m` for F-14 variants, `5.2 m` for F/A-18C, and `5.5 m` default.)*
 
-A clean approach is also a *timed* approach. The LSO measures how long you spend in the groove and grades it:
+---
 
-| Time in Groove | Groove Grade |
-| :------------- | :----------- |
-| < 9 s          | `--`         |
-| 9 – 11 s       | `(OK)`       |
-| 12 – 21 s      | `OK` (15 – 18 s is the sweet spot) |
-| 22 – 24 s      | `(OK)`       |
-| > 24 s         | `--`         |
-| 16.4 – 16.6 s  | `_OK_`       |
+## How to Get a Perfect 5.0 `_OK_`
 
-If you're consistently fast or slow, the groove grade drags your overall result down — keep an eye on the `Tgroove` column. (For the AV-8B the reference is different: under ~55 s is fast, ~75 s is okay, over ~76 s is slow.)
+1. **Fly a complete overhead pattern** — never fly a straight-in (triggers `WO(NP)` = `0.0`).
+2. **Hold downwind altitude within `±150 ft`** of your airframe's `downwind_alt_ft` (typically `550–600 ft` above deck).
+3. **Keep break and base bank angles** at or below your airframe's `max_turn_bank_deg` (`90°` for F-14/F/A-18, `45°` for A-4E/AV-8B/Su-33/F4U-1D).
+4. **Hit the groove window** — roll out at `~0.75 NM` (`1,400 m`) astern and spend **`15–18 seconds`** in the groove (`12–18 s` for F4U-1D).
+5. **Stay on lineup & glideslope** in every segment (`X`, `IM`, `IC`, `AR`): keep average lateral offset within **`±2.5 m`** and altitude error between **`−20 ft` and `+25 ft`**.
+6. **Catch the 3-wire** (`±6.1 m` of wire #3) with a firm, controlled no-flare sink rate between `sink_rate_float_fpm` and `sink_rate_hard_fpm`, within **`±6.0 m`** of deck centerline.
 
-## Error Thresholds
-
-For reference, here is how the LSO interprets your position (the same table the tool above uses):
-
-**Glideslope error (GLE)**
-
-| Range        | Call    |
-| :----------- | :------ |
-| −0.3° … +0.4°| OK      |
-| −0.6°        | `(L)`   |
-| +0.8°        | `(H)`   |
-| −0.9°        | `L`     |
-| +1.5°        | `H`     |
-
-**Lineup error (LUE)**
-
-| Range        | Call     |
-| :----------- | :------- |
-| −0.5° … +0.5°| OK       |
-| −1.0°        | `(LUR)`  |
-| +1.0°        | `(LUL)`  |
-| −3.0°        | `LUR`    |
-| +3.0°        | `LUL`    |
-
-(±2.0° is where `AA` / `OS` start being measured.)
-
-## Skill Levels
-
-The AIRBOSS knows what it's grading. Three skill levels adjust how tight the error margins are:
-
-| Skill Level       | Lineup Margin | Glideslope Margin |
-| :---------------- | :------------ | :---------------- |
-| Flight Student    | 10%           | 20%               |
-| Naval Aviator     | 5%            | 10%               |
-| TOPGUN Graduate   | 2.5%          | 5%                |
-
-Higher skill level = tighter tolerances and more evaluation (TOPGUN graduates also get AoA evaluated).
-
-## The Wires
-
-When you trap, the LSO logs **which wires you caught** — wires 1 through 4. If the board shows **wire `99`**, you caught none of them: a bolter. Touchdown between the **2nd and 3rd wire** is the goal.
-
-## Reading Your Results
-
-Your results show up in three places:
-
-1. **In sim** — F10 → **Kneeboard → Results** gives you the Greenie Board, “My LSO Grades”, and the last debrief.
-2. **The results CSV**, with one row per pass:
-
-| Column | What it tells you                                                                 |
-| :----- | :-------------------------------------------------------------------------------- |
-| `Name`     | Callsign.                                                                       |
-| `Pass`     | Pass number in the session.                                                       |
-| `Points Final` | Final score out of 5.0 after all deductions.                               |
-| `Points Pass`  | Base pass score before adjustments.                                             |
-| `Grade`    | The grade symbol — `_OK_`, `OK`, `(OK)`, `--`, `B`, `WO`, `CUT`, etc.            |
-| `Details`  | The step-by-step calls, e.g. `IM:(LUL) IC:H IC:(F) AR:_LO_`.                     |
-| `Wire`     | Which wires you trapped (1–4), or `99` for a bolter.                              |
-| `Tgroove`  | Time in the groove, in seconds.                                                   |
-| `Case`     | Recovery case flown (I, II, or III).                                              |
-| `Wind`     | Wind over the deck during the pass.                                               |
-| `Modex`    | Your modemex.                                                                     |
-| `Airframe` | The aircraft you flew.                                                            |
-
-Here's what a couple of rows look like:
-
-```text
-Name,Pass,Points Final,Points Pass,Grade,Details,Wire,Tgroove,Case,Wind,Modex,Airframe
-GTFO | Pilot Man,3,3.0,3.0,(OK),IM:(LUL) IC:(H) IC:(F),2,16.2,II,12L,444,F-14A
-GTFO | Pilot Man,4,5.0,5.0,_OK_,,3,17.1,I,8C,444,F-14A
-```
-
-3. **Recovery case** — the approach profile depends on the weather: **Case I** (day, ceiling > 3,000 ft, vis > 5 NM), **Case II** (day, ceiling > 1,000 ft, vis > 5 NM), and **Case III** (night or below Case II minimums). Your `Case` column tells you which profile you were graded against.
-
-## Putting It All Together
-
-A quick reference for what the LSO expects from a clean pass:
-
-- **Abeam**: on speed, lined up with the deck, on time for the break.
-- **In the groove**: call the ball when asked, answer high/low/lineup honestly.
-- **Glideslope**: ~3.5°, stable — no fly-throughs, no crossing back and over.
-- **Speed**: on the approach speed at IC and holding it to the deck.
-- **Touchdown**: between the 2nd and 3rd wire, with the speed right to trap.
-
-Hit all of those and the grade takes care of itself. If your results show calls you don't understand, paste them into the lookup at the top of this page.
-
-For the standard operating procedures behind all of this, see [Airfield Operations](/docs/procedures/airfield-operations) and [Reading RSO Grading](/docs/procedures/airfield-operations/rso-grading) for the land-based equivalent.
+For land-based airfield pattern grading, see [Reading RSO Grading](/docs/procedures/airfield-operations/rso-grading) and [Airframe Grading Parameters](/docs/procedures/airfield-operations/rso-grading/airframes).

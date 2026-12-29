@@ -9,12 +9,12 @@ nextjs:
 {% grade_lookup mode="rso" /%}
 
 {% callout title="Dynamic Aircraft Parameters" type="note" %}
-All RSO grading parameters (pattern altitudes, spacing, tolerances, TDZ percentages, sink rate limits, bank angle limits, and score weights) scale dynamically per aircraft type (e.g. F-14, F/A-18, F-16, JF-17) and are tuned server-side. For full configuration parameters and baseline comparisons across all supported aircraft, see [Airframe Grading Parameters](/docs/procedures/airfield-operations/rso-grading/airframes).
+All RSO grading parameters (pattern altitudes, spacing, tolerances, TDZ percentages, sink rate limits, bank angle limits, straight-in authorization, and score weights) scale dynamically per aircraft type from `gtfo-atc/aircraft_params/*.json`. For exact values across every configured airframe, see [Airframe Grading Parameters](/docs/procedures/airfield-operations/rso-grading/airframes).
 {% /callout %}
 
 ## Overview
 
-The **RSO (Runway Safety Officer)** bot autonomously monitors recovery patterns and, on every landing attempt, posts an objective graded debrief card. Think of it as an air traffic controller and LSO that never sleeps, never gets bored of watching you land, and will always provide clear, standardized feedback on your recovery technique.
+The **RSO (Runway Safety Officer)** bot (`rso.py`) autonomously monitors land-based recovery patterns and, on every landing attempt, posts an objective graded debrief card. Think of it as an air traffic controller and LSO that never sleeps, never gets bored of watching you land, and will always provide clear, standardized feedback on your recovery technique.
 
 For every pattern attempt it generates a 3-tier pass analysis image:
 
@@ -56,22 +56,31 @@ Here is an example scorecard layout:
 **Right Column — Touchdown & Approach Diagnostics**
 
 - **Touchdown**: Distance past runway threshold in meters and feet, plus classification (`IN_TDZ`, `EARLY_TDZ`, `LONG`, `DEEP`, or `SHORT`), and lateral centerline offset with side (`L` or `R`).
-- **Touchdown Sink Rate**: Vertical descent rate at wheel contact in `ft/min`.
+- **Touchdown Sink Rate**: Slope-compensated vertical descent rate at wheel contact in `ft/min`.
 - **Lineup RMS**: Root-mean-square cross-track deviation on final approach.
-- **GP Error**: Mean altitude deviation from standard 3.0° glidepath on final.
+- **GP Error**: Mean altitude deviation from the airframe's ideal glidepath on final (`3.0°` standard, `2.5°` JF-17).
 
 ## Grade Tiers & Scoring Scale
 
-Every approach starts at a base score of **5.0 points**. Deductions are applied for parameter deviations throughout the pattern and landing, and the final score maps to standard military/naval grade brackets:
+Every approach earns points across four components summing to **5.0 points max**. The final score is rounded to one decimal place and mapped to standard military/naval grade brackets:
 
 | Grade | Symbol | Score Range | Card Border | Meaning & Flight Quality |
 | :--- | :---: | :---: | :---: | :--- |
-| **Underlined OK** | `_OK_` | **4.5 – 5.0** | Green (`#1e7e34`) | **Perfect / Exemplary Pass.** Ideal pattern spacing and altitude, stabilized 3.0° glidepath, crisp centerline tracking, and on-target touchdown in the TDZ. |
+| **Underlined OK** | `_OK_` | **4.5 – 5.0** | Green (`#1e7e34`) | **Perfect / Exemplary Pass.** Ideal pattern spacing and altitude, stabilized glidepath, crisp centerline tracking, and on-target touchdown in the TDZ. |
 | **OK** | `OK` | **3.5 – 4.4** | Green (`#28a745`) | **Above-Average Pass.** Minor deviations with prompt, smooth corrections. Safe and stabilized throughout. |
 | **Fair** | `(OK)` | **2.5 – 3.4** | Teal (`#17a2b8`) | **Fleet Average Pass.** Moderate deviations (e.g. slightly wide downwind, slight glidepath error, minor lineup offset) safely managed to touchdown. |
-| **No Grade** | `--` | **1.5 – 2.4** | Yellow (`#d39e00`) | **Below Average Pass.** Significant deviations from standard parameters (e.g. excessive wander, flat approach, or landing long), but landed safely. |
+| **No Grade** | `--` | **1.5 – 2.4** | Yellow (`#d39e00`) | **Below Average Pass.** Significant deviations from standard parameters (e.g. excessive wander, flat approach, landing long, or unauthorized straight-in), but landed safely. |
 | **Waveoff** | `WO` | **0.5 – 1.4** | Red (`#dc3545`) | **Unsafe Pass / Waveoff.** Gross deviations inside the safety window (floating deep past TDZ limit, severe wander, or dangerously high/low). |
 | **Cut Pass** | `C` | **0.0 – 0.4** | Dark Red (`#721c24`) | **Gross Safety Violation.** Landed short of threshold (undershoot / in the dirt), severe hard landing, or loss of control. |
+
+### Score Caps & Overrides
+
+- **Short Landing (`LS`)**: Touchdown score is `0.0` and total pass score is capped at **`0.5`** max.
+- **Deep Landing (`DLL`)**: Touchdown score is `0.0` and total pass score is capped at **`1.0`** max (`WO`).
+- **Bounced Landing (`BNC` / `Nx BNC`)**: A 2-touchdown bounce caps total score at **`3.9`** max (cannot earn `_OK_`); 3+ touchdowns cap total score at **`3.2`** max.
+- **Straight-In (`[STR]` vs `NO-PAT`)**:
+  - If `allow_straight_in` is **`true`** (currently **`C-130J-30`** only): tagged **`[STR]`**, and Final + Touchdown are re-weighted to the full `5.0` scale.
+  - If `allow_straight_in` is **`false`** (all other airframes): tagged **`NO-PAT`**, forfeiting the `2.0` points from Downwind + Turns.
 
 ## ATC Shorthand Syntax & Location Modifiers
 
@@ -81,7 +90,7 @@ $$\text{[Grade]}\quad\text{[Deviation Code]}(\text{Phase / Location})$$
 
 * **Example:** `(OK) NER(ALT DW) NER(ALT UW) H(F) FLT NER(ALT CW)`
   * `(OK)`: Fair Pass
-  * `NER(ALT DW)`: Unstable Downwind Altitude (excessive descent/drift on downwind)
+  * `NER(ALT DW)`: Unstable Downwind Altitude (excessive drift/spread on downwind)
   * `NER(ALT UW)`: Unstable Upwind Altitude (dumping altitude on upwind entry)
   * `H(F)`: High on Final approach
   * `FLT`: Flat / float touchdown sink rate
@@ -92,9 +101,11 @@ $$\text{[Grade]}\quad\text{[Deviation Code]}(\text{Phase / Location})$$
 | Modifier | Phase / Location | Description |
 | :---: | :--- | :--- |
 | `(DW)` | **Downwind** | Downwind leg parallel to active runway. |
+| `(UW)` | **Upwind** | Upwind entry leg along runway heading (post-takeoff climbouts ignored). |
+| `(CW)` | **Crosswind** | Crosswind leg or overhead break turn. |
+| `(B)` | **Base** | Base turn descending from downwind to final. |
 | `(T)` | **Turns** | Crosswind, base turn, or 180° descending turn. |
-| `(BC)` | **Base / Perch** | The base leg or descending perch point. |
-| `(F)` | **Final** | Final approach segment from roll-out to threshold ($\le 200\text{ kts}$). |
+| `(F)` | **Final** | Stabilized final approach segment from roll-out to threshold. |
 | `(TD)` | **Touchdown** | Instant of wheel touchdown on the runway. |
 
 ## Scoring Deductions & Parameter Criteria
@@ -102,25 +113,25 @@ $$\text{[Grade]}\quad\text{[Deviation Code]}(\text{Phase / Location})$$
 GTFO RSO employs an objective **component-based scoring system** where total points sum to **5.0 max**:
 * 🛫 **Downwind Leg**: `1.0 pt max` (Target altitude corridor, spacing, and altitude stability)
 * 🔄 **Pattern Turns**: `1.0 pt max` (Bank angle limits, G-forces, crosswind break stability, base turn descent)
-* 🛬 **Final Approach**: `1.5 pts max` (Lineup centerline, 3.0° glidepath, wander, speed stability)
-* 🎯 **Touchdown**: `1.5 pts max` (TDZ box distance, lateral centerline offset, sink rate & technique)
+* 🛬 **Final Approach**: `1.5 pts max` (Lineup centerline, glidepath, wander, speed stability)
+* 🎯 **Touchdown**: `1.5 pts max` (TDZ box distance, lateral centerline offset, sink rate, bounces & technique)
 
 ---
 
-### A. Downwind Leg Evaluation (`1.0 pt max`)
+### A. Downwind & Upwind Leg Evaluation (`1.0 pt max`)
 
-* **Target Altitude Corridor**: Configured via `pattern_alt_min_ft` – `pattern_alt_max_ft` (e.g. `800.0–2500.0 ft` for tactical aircraft; default `2500.0 ft`).
-* **Mean Tolerance**: `±300 ft` (`downwind_alt_tol_ft`).
-* **Ideal Lateral Spacing**: `0.7 – 2.0 NM` offset from runway centerline (up to `2.2 NM` for heavy tactical aircraft).
+* **Target Altitude Corridor**: Configured via `pattern_alt_min_ft` – `pattern_alt_max_ft` (typically `1,000 – 2,500 ft`; `800 – 1,500 ft` for F4U-1D). Evaluated on the **latter half** of downwind so pilots can descend from break altitude and dirty up during early downwind.
+* **Mean Tolerance**: `±300 ft` default (`±250 ft` F4U-1D).
+* **Ideal Lateral Spacing**: `0.7 – 2.0 NM` default (narrower on naval/prop airframes; e.g. `1.1 – 1.8 NM` for F-14, `1.0 – 1.8 NM` for F/A-18 & Su-33).
 
 | Shorthand | Meaning | Condition | Score Impact |
 | :---: | :--- | :--- | :---: |
-| `H(DW)` | High on Downwind | Mean altitude $> +300\text{ ft}$ above target corridor | **-0.5 pts** |
-| `LO(DW)` | Low on Downwind | Mean altitude $> -300\text{ ft}$ below target corridor | **-0.5 pts** |
-| `NER(ALT DW)` | Unstable Downwind Altitude | Altitude std dev $> 75\text{ ft}$ or spread $> 200\text{ ft}$ along downwind | **-0.4 pts** |
-| `NER(ALT UW)` | Unstable Upwind Altitude | Altitude std dev $> 80\text{ ft}$ or spread $> 250\text{ ft}$ on upwind entry | **-0.3 pts** |
-| `W(DW)` | Wide Downwind Spacing | Lateral offset $> 2.0\text{ NM}$ ($> 2.2\text{ NM}$ for F-14) | **-0.3 pts** |
-| `TIGHT(DW)` | Tight Downwind Spacing | Lateral offset $< 0.7\text{ NM}$ ($< 0.8\text{ NM}$ for F-14) | **-0.3 pts** |
+| `H(DW)` | High on Downwind | Latter-half mean altitude `> +300 ft` above target ceiling | **−0.5 pts** |
+| `LO(DW)` | Low on Downwind | Latter-half mean altitude `> −300 ft` below target floor | **−0.5 pts** |
+| `NER(ALT DW)` | Unstable Downwind Altitude | Altitude std dev `> 75 ft` (`150 ft` F-100D/F-104G) or spread `> 250 ft` along downwind | **−0.4 pts** |
+| `NER(ALT UW)` | Unstable Upwind Altitude | Altitude std dev `> 80 ft` (`150 ft` F-100D/F-104G) or spread `> 250 ft` on upwind entry | **−0.3 pts** |
+| `W(DW)` | Wide Downwind Spacing | Median lateral offset `>` airframe max (`1.4 – 2.0 NM`) | **−0.3 pts** |
+| `TIGHT(DW)` | Tight Downwind Spacing | Median lateral offset `<` airframe min (`0.7 – 1.1 NM`) | **−0.3 pts** |
 
 ---
 
@@ -130,149 +141,109 @@ Evaluated along extended centerline on the stabilized final approach segment:
 
 | Shorthand | Meaning | Condition | Score Impact |
 | :---: | :--- | :--- | :---: |
-| `LUR(F)` | Lineup Right on Final | Mean cross-track offset $> +15.0\text{ m}$ right | **-0.5 pts** |
-| `LUL(F)` | Lineup Left on Final | Mean cross-track offset $< -15.0\text{ m}$ left | **-0.5 pts** |
-| *(Wander)* | Lineup Wander / S-Turns | Cross-track RMS wander $> 30.0\text{ m}$ | **-0.4 pts** |
+| `LUR(F)` | Lineup Right on Final | Mean cross-track offset `> +15.0 m` right | **−0.5 pts** |
+| `LUL(F)` | Lineup Left on Final | Mean cross-track offset `< −15.0 m` left | **−0.5 pts** |
+| *(Wander)* | Lineup Wander / S-Turns | Cross-track RMS wander `> final_lineup_rms_tol_m` (`30.0 m` default / `25.0 m` naval & prop) | **−0.4 pts** |
 
 ---
 
 ### C. Final Approach Glidepath (`GP`) & Speed (`1.5 pts max`)
 
-Evaluated against a standard **3.0° descent gradient** ($h(x) = 15.24\text{m} + |x|\cdot\tan 3^\circ$, with $15.24\text{m} = 50\text{ ft}$ Threshold Crossing Height). The glideslope evaluation applies exclusively to the stabilized final approach segment ($\le 200\text{ kts}$):
+Evaluated against the airframe's ideal descent gradient (default **3.0°**, **2.5°** for JF-17) with a **50 ft** Threshold Crossing Height:
+
+$$h(x) = 15.24\,\text{m} + |x|\cdot\tan(\theta_{\text{GP}})$$
 
 | Shorthand | Meaning | Condition | Score Impact |
 | :---: | :--- | :--- | :---: |
-| `H(F)` | High on Final | Mean altitude error $> +80\text{ ft}$ above 3.0° slope | **-0.6 pts** |
-| `LO(F)` | Low on Final | Mean altitude error $> -80\text{ ft}$ below 3.0° slope | **-0.7 pts** |
-| `NER(GP)` | Glidepath Wander | Glidepath RMS error $> 50.0\text{ ft}$ on final | **-0.4 pts** |
-| `NER(SPD)` | Unstable Airspeed | Airspeed standard deviation on final $> 15.0\text{ kts}$ | **-0.4 pts** |
+| `H(F)` | High on Final | Mean altitude error `> +80 ft` above glidepath | **−0.6 pts** |
+| `LO(F)` | Low on Final | Mean altitude error `< −80 ft` below glidepath | **−0.7 pts** |
+| `NER(GP)` | Glidepath Wander | Glidepath RMS error `> 50.0 ft` on final | **−0.4 pts** |
+| `NER(SPD)` | Unstable Airspeed | Airspeed standard deviation on final `> 15.0 kts` | **−0.4 pts** |
 
 ---
 
 ### D. Touchdown Distance (`rx` / `local_x`)
 
-Measured longitudinally along the runway relative to the physical landing threshold ($x = 0$). Touchdown allowances scale dynamically as a **percentage of total runway length**, adapting seamlessly between long intercontinental runways (e.g. 3,020m / 9,908 ft Andersen AFB) and short tactical fields:
+Measured longitudinally along the runway relative to the landing threshold (`x = 0`). Touchdown allowances scale dynamically as a **percentage of total runway length**:
 
 | Shorthand | Classification | Runway Distance Past Threshold | Evaluation & Penalty |
 | :---: | :--- | :--- | :--- |
-| `LS` | **Landed Short** | $x < 0\text{ m}$ (in the dirt / before threshold) | **Severe Safety Violation.** TD score `0.0`, total pass score capped at `0.5` max (`C` / `WO`). |
-| `EARLY_TDZ` | Early Touchdown | $0\text{ m} \le x \le \text{TDZ}_{\min}$ ($0\% \text{ to } 3\% \text{ of } L$) | Touched down immediately at threshold (**-0.2 pts**). |
-| `IN_TDZ` | **On Target (TDZ)** | $\text{TDZ}_{\min} < x \le \text{TDZ}_{\max}$ ($3\% \text{ to } 25\% \text{ of } L$) | **Optimal Target Box.** Full points awarded (0 penalty). |
-| `LL` | **Landed Long** | $\text{TDZ}_{\max} < x \le \text{TDZ}_{\text{long}}$ ($25\% \text{ to } 40\% \text{ of } L$) | Long landing (**-0.6 pts**). |
-| `DLL` | **Deep Landing** | $x > \text{TDZ}_{\text{long}}$ ($> 40\% \text{ of } L$) | Excessive runway consumption; triggers Waveoff (**-1.5 pts**, total score capped at `1.0`). |
+| `LS` | **Landed Short** | `x < 0 m` (before threshold) | **Severe Safety Violation.** TD score `0.0`, total pass score capped at **`0.5` max**. |
+| `EARLY_TDZ` | Early Touchdown | `0 m ≤ x ≤ 3% of L` | Touched down immediately at threshold (**−0.2 pts**). |
+| `IN_TDZ` | **On Target (TDZ)** | `3% < x ≤ 25% of L` | **Optimal Target Box.** Full points awarded (0 penalty). |
+| `LL` | **Landed Long** | `25% < x ≤ 40% of L` | Long landing (**−0.6 pts**). |
+| `DLL` | **Deep Landing** | `x > 40% of L` | Excessive runway consumption; TD score `0.0`, total score capped at **`1.0` max** (`WO`). |
 
-**Example for Andersen AFB (3,020m / 9,908 ft runway):**
-* $\text{TDZ}_{\min} = 91\text{ m}$ ($297\text{ ft}$)
-* $\text{TDZ}_{\max} = 755\text{ m}$ ($2,477\text{ ft}$) — *Touching down 2,400 ft down runway is safely on target.*
-* $\text{TDZ}_{\text{long}} = 1,208\text{ m}$ ($3,963\text{ ft}$) — *Waveoff threshold.*
+**Example for Andersen AFB (3,020 m / 9,908 ft runway):**
+* `TDZ_min` = `91 m` (`297 ft`)
+* `TDZ_max` = `755 m` (`2,477 ft`) — *Touching down 2,400 ft down the runway is on target.*
+* `TDZ_long` = `1,208 m` (`3,963 ft`) — *Waveoff threshold.*
 
 ---
 
-### E. Touchdown Centerline Alignment & Sink Rate (`1.5 pts max`)
+### E. Touchdown Centerline, Sink Rate & Bounces (`1.5 pts max`)
 
-* **Centerline Offset**: Measured laterally from the runway center stripe ($y = 0$).
-* **Sink Rate**: Calculated from vertical descent velocity over the final 2.5 seconds before wheel contact.
+* **Centerline Offset**: Measured laterally from the runway center stripe (`y = 0`).
+* **Sink Rate**: Slope-compensated descent velocity over the final ~0.4–1.2 seconds before wheel contact.
+* **Bounce Detection**: Counts discrete touchdowns separated by ≥ 0.6 s or becoming airborne (`≥ 5 ft AGL`) during rollout above taxi speed.
 
-| Shorthand | Meaning | Condition | Penalty |
+| Shorthand | Meaning | Condition | Penalty / Cap |
 | :---: | :--- | :--- | :---: |
-| *(None)* | On Centerline | Offset $\le 15.0\text{ m}$ | **0 pts** |
-| `OF(TD)` | Off Centerline | Offset $> 15.0\text{ m}$ (Right or Left) | **-0.5 pts** |
-| *(None)* | Normal Sink Rate | $-100\text{ to } -800\text{ ft/min}$ (flared) / $-100\text{ to } -900\text{ ft/min}$ (carrier) | **0 pts** |
-| `HRL` | **Hard Landing** | Sink rate $< -800\text{ ft/min}$ (or $< -900\text{ ft/min}$ on carrier gear) | **-0.8 pts** |
-| `FLT` | **Float / Flat Touchdown** | Sink rate $> -70\text{ ft/min}$ (always on carrier; on flared only if deep/long) | **-0.2 pts** |
-| `BLN` | **Ballooned Flare** | Flare induced vertical climb rate $> +150\text{ ft/min}$ right before touchdown | **-0.2 pts** |
+| *(None)* | On Centerline | Offset `≤ 15.0 m` | **0 pts** |
+| `OF(TD)` | Off Centerline | Offset `> 15.0 m` (Right or Left) | **−0.5 pts** |
+| `HRL` | **Hard Landing** | Sink rate `< sink_rate_hard_fpm` (`−500` to `−1,250 fpm` per airframe) | **−0.8 pts** |
+| `FLT` | **Float / Flat Touchdown** | Sink rate `> sink_rate_float_fpm` (always on non-flared; on flared only if `LONG` / `DEEP`) | **−0.2 pts** |
+| `BLN` | **Ballooned Flare** | Climb rate `> +150 ft/min` right before touchdown (flared aircraft only) | **−0.2 pts** |
+| `BNC` | **Bounced Landing** | 2 discrete touchdowns detected before rollout | **−0.5 pts** *(score capped at `3.9`)* |
+| `3x BNC` / `Nx BNC` | **Multiple Bounces** | 3+ discrete touchdowns detected before rollout | **−0.8 pts** *(score capped at `3.2`)* |
 
 ---
 
 ### F. Pattern Turns, Bank Angle, G-Forces & Altitude Stability (`1.0 pt max`)
 
-In coordinated turns, aerodynamic load factor is directly governed by bank angle $\phi$:
+In coordinated turns, aerodynamic load factor is governed by bank angle $\phi$:
 $$G = \frac{1}{\cos(\phi)} = \sec(\phi)$$
-* $30^\circ\text{ bank} \to 1.15\text{ G}$
-* $45^\circ\text{ bank} \to 1.41\text{ G}$
-* $60^\circ\text{ bank} \to 2.00\text{ G}$ (Standard tactical limit)
-* Up to $90.0^\circ$ authorized for carrier break turns.
+* `30°` bank → `1.15 G`
+* `45°` bank → `1.41 G`
+* `60°` bank → `2.00 G`
+* Up to `90.0°` authorized for naval & high-performance tactical break turns (see [Airframe Parameters](/docs/procedures/airfield-operations/rso-grading/airframes)).
 
 | Shorthand | Meaning | Description | Score Impact |
 | :---: | :--- | :--- | :---: |
-| `OB(T)` | **Overbank in Turn** | Bank angle exceeded safety limit ($> 60^\circ\text{–}90^\circ$ / $> 3.5\text{ G}$) | **-0.6 pts** |
-| *(High G)* | **High G in Turn** | Normal acceleration exceeded airframe turn limit ($> 3.5\text{ G}$) | **-0.4 pts** |
-| `NER(ALT CW)` | **Crosswind Alt Variation** | Altitude spread in break/crosswind turn $> 500\text{ ft}$ | **-0.3 pts** |
-| `BLN(B)` | **Base Turn Balloon** | Climbed $> 150\text{ ft}$ during base turn instead of descending | **-0.3 pts** |
+| `OB(T)` | **Overbank in Turn** | Bank angle exceeded airframe `max_turn_bank_deg` (`45° – 90°`) | **−0.6 pts** |
+| *(High G)* | **High G in Turn** | Normal acceleration exceeded airframe `max_turn_g` (`2.0 – 3.5 G`) | **−0.4 pts** |
+| `NER(ALT CW)` | **Crosswind Alt Variation** | Altitude spread in break/crosswind turn `> 500 ft` | **−0.3 pts** |
+| `BLN(B)` | **Base Turn Balloon** | Climbed `> 150 ft` during base turn instead of descending | **−0.3 pts** |
 
 ---
 
-### G. Flared Landing vs. Non-Flared (Carrier-Style) Recovery Rules
+### G. Flared Landing vs. Non-Flared Recovery Rules
 
-Aircraft recovery techniques differ fundamentally between **land-based USAF/civil aircraft** and **naval carrier-capable aircraft**. GTFO RSO automatically detects airframe configuration (`flared_landing` parameter) and tailors touchdown grading accordingly:
+GTFO RSO automatically checks the airframe's `flared_landing` flag:
 
-```text
-┌───────────────────────────────────┬─────────────────────────────────────────────────────────┐
-│ Flared Aircraft (USAF / Civil)    │ F-16C Viper, A-10C, F-15C/E, Su-27/25, JF-17, Standard  │
-│ • Technique Required              │ Roundout and flare to reduce sink rate before touchdown │
-│ • Normal Touchdown Sink Rate      │ -100 to -500 ft/min (shallow/flat touchdown expected)   │
-│ • Float Evaluation (FLT)          │ ONLY penalized if pilot floats deep past target TDZ     │
-│ • Balloon Evaluation (BLN)        │ Penalized (-0.2 pts) if flare climbs > +150 ft/min      │
-│ • Hard Landing Threshold (HRL)    │ < -800 ft/min (-0.8 pts)                                │
-│ • Maximum Pattern Bank Limit      │ 60.0° – 75.0° tactical limit                            │
-├───────────────────────────────────┼─────────────────────────────────────────────────────────┤
-│ Non-Flared Aircraft (Naval)       │ F/A-18C Hornet, F-14A/B Tomcat, T-45 Goshawk, AV-8B     │
-│ • Technique Required              │ Strict no-flare constant descent angle into TDZ         │
-│ • Normal Touchdown Sink Rate      │ -250 to -800 ft/min (firm, controlled plant)            │
-│ • Float Evaluation (FLT)          │ ALWAYS penalized (-0.2 pts) if sink rate > -70 ft/min   │
-│ • Balloon Evaluation (BLN)        │ N/A (no flare permitted)                                │
-│ • Hard Landing Threshold (HRL)    │ < -900 ft/min (heavy-duty carrier gear)                 │
-│ • Maximum Pattern Bank Limit      │ Up to 90.0° (carrier tactical overhead break)           │
-└───────────────────────────────────┴─────────────────────────────────────────────────────────┘
-```
+| Profile Type | Airframes | Float (`FLT`) | Balloon (`BLN`) | Hard (`HRL`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Flared (`true`)** | `default`, `F-16C_50`, `JF-17`, `F-100D`, `F-104G`, `F4U-1D` | Only penalized if touchdown is `LONG` or `DEEP` | Penalized `−0.2 pts` if climb `> +150 fpm` | `−800 fpm` (`−1,000 fpm` F4U-1D) |
+| **Non-Flared (`false`)** | `F-14A/B/BU`, `FA-18C_hornet`, `A-4E-C`, `AV-8B_NA`, `Su-33`, `C-130J-30` | **Always** penalized if shallower than `sink_rate_float_fpm` | N/A | `−500 fpm` (C-130J) to `−1,250 fpm` (F-14) |
 
 ## Pattern Stage Classification
 
-Flight points inside a pass are segmented sequentially and continuously into distinct stages without intermediate gaps:
+Flight points inside a pass are segmented sequentially into distinct stages:
 
-1. ⚪ **`TRANSITION`**: Long-range entry or initial transit towards the airfield prior to entering the pattern.
-2. 🔵 **`UPWIND`**: Initial overhead break run-in or departure climbout along runway heading ($\text{diff} \le 35^\circ$ or $\ge 325^\circ$). High-speed initial passes ($> 200\text{ kts}$) are classified as `UPWIND` to ensure break entry is not confused with final approach.
-3. 🔷 **`CROSSWIND`**: Perpendicular entry leg (begins $\sim 1.0\text{ NM}$ / $2,000\text{m}$ from runway centerline) or the overhead break turn.
-4. 🟠 **`DOWNWIND`**: Downwind leg parallel to the active runway on reciprocal heading ($135^\circ \le \text{diff} \le 225^\circ$).
-5. 🟣 **`BASE`**: Continuous descending turn from downwind towards the final approach course.
-6. 🟢 **`FINAL`**: Stabilized final approach trajectory aligned with the runway ($\le 200\text{ kts}$).
+1. ⚪ **`TRANSITION`**: Long-range entry or initial transit prior to entering the pattern.
+2. 🔵 **`UPWIND`**: Initial overhead break run-in or departure climbout along runway heading.
+3. 🔷 **`CROSSWIND`**: Perpendicular entry leg or the overhead break turn.
+4. 🟠 **`DOWNWIND`**: Downwind leg parallel to the active runway on reciprocal heading.
+5. 🟣 **`BASE`**: Continuous descending turn from downwind towards final approach.
+6. 🟢 **`FINAL`**: Stabilized final approach trajectory aligned with the runway.
 7. 🔴 **`LANDING`**: Touchdown point and ground deceleration rollout.
 
-### Pattern Types Identified
+## How to Get a Perfect 5.0 `_OK_`
 
-- **`LEFT TRAFFIC` / `RIGHT TRAFFIC`**: Standard overhead break or full circuit entry with an upwind leg.
-- **`CROSSWIND ENTRY (LEFT)` / `CROSSWIND ENTRY (RIGHT)`**: Perpendicular pattern entry directly onto the crosswind leg.
-- **`DOWNWIND ENTRY (LEFT)` / `DOWNWIND ENTRY (RIGHT)`**: 45° or direct entry into the downwind leg.
-- **`BASE ENTRY (LEFT)` / `BASE ENTRY (RIGHT)`**: Direct base leg entry.
-- **`STRAIGHT-IN`**: Direct final approach without flying downwind.
+1. **Fly a full pattern** (unless your airframe allows straight-in — currently `C-130J-30` only).
+2. **Hold downwind altitude & spacing**: Stay inside your airframe's `pattern_alt_min_ft – pattern_alt_max_ft` corridor (especially the latter half of downwind), keep std dev `≤ 75 ft` (`150 ft` F-100D/F-104G) and spread `≤ 250 ft`, and maintain lateral spacing inside `downwind_spacing_min_nm – max_nm`.
+3. **Keep turns smooth & descending**: Respect your airframe's `max_turn_bank_deg` and `max_turn_g`, avoid `> 500 ft` spread in crosswind, and never climb `> 150 ft` in the base turn.
+4. **Lock onto final**: Mean lineup within `±15 m`, RMS wander `≤ 25–30 m`, mean glidepath within `±80 ft` (RMS `≤ 50 ft`), and speed std dev `≤ 15 kts`.
+5. **Stick the touchdown**: Land **once** (no bounce) inside `3% – 25%` of the runway length (`IN_TDZ`), within `±15 m` of centerline, with sink rate cleanly between `sink_rate_float_fpm` and `sink_rate_hard_fpm`.
 
-## The Visual Debrief
-
-The middle and bottom panels of your pass card provide the spatial and vertical debrief:
-
-### Overhead Radar Scope (Middle Panel)
-
-- **Guaranteed $\ge 5.0\text{ NM}$ Lateral Scope Window** — the lateral axis spans at least 5.0 NM (9,260m), so wide downwind patterns (up to 3.5–4.0 NM out) remain completely visible without edge truncation.
-- **Runway Markings & References**:
-  - **Green Dashed Box**: Dynamic Target Touchdown Zone (TDZ), scaled to runway length.
-  - **Red X**: The exact coordinate of wheel touchdown.
-  - **Parallel Runways**: Rendered with exact heading, length, and displacement (e.g. `06R` at Andersen AFB).
-  - **Downwind Range Badges**: Distance guides at `1.0 NM`, `1.5 NM`, `2.0 NM`, `2.5 NM`, `3.0 NM`, `3.5 NM`, and `4.0 NM` offset from runway centerline.
-  - **North Arrow**: Magnetic and True North orientation.
-
-### Vertical Profile Chart (Bottom Panel)
-
-Plots true Altitude MSL (ft) against total Distance Along Flown Path (m). Continuous shaded background zones highlight each leg, making it easy to spot where descent was initiated, whether altitude was lost prematurely on downwind, and how the 3.0° final descent gradient was flown to touchdown.
-
-## Putting It All Together
-
-A quick reference for what the RSO expects from a clean pass:
-
-* **Upwind entry**: Enter level along runway heading at pattern entry altitude corridor.
-* **Downwind**: Fly parallel to the runway, maintaining level altitude corridor ($\le 200\text{ ft}$ spread / $\pm 75\text{ ft}$ std dev) and proper spacing ($0.7\text{--}2.0\text{ NM}$) until the abeam point.
-* **Base turn**: Continuous descending turn without climbing/ballooning ($> 150\text{ ft}$).
-* **Final**: On centerline, stabilized on 3.0° glideslope ($\le 80\text{ ft}$ error, $\le 50\text{ ft}$ RMS wander), steady airspeed ($\le 15\text{ kts}$ std dev).
-* **Turns**: Coordinated, within bank angle limit ($60^\circ$ tactical / $90^\circ$ naval) and $\le 3.5\text{ G}$.
-* **Touchdown**: In the TDZ ($3\%\text{--}25\%$ of runway length), on centerline ($\le 15\text{ m}$), firm controlled sink rate ($-100\text{ to } -800\text{ ft/min}$ for flared, $-250\text{ to } -800\text{ ft/min}$ for carrier).
-
-For the standard operating procedures behind all of this, see [Airfield Operations](/docs/procedures/airfield-operations).
+For airframe-specific numbers and the full master matrix across all 14 profiles, see [Airframe Grading Parameters](/docs/procedures/airfield-operations/rso-grading/airframes). For carrier recoveries, see [Reading LSO Grading](/docs/procedures/airfield-operations/lso-grading).

@@ -3,87 +3,117 @@ title: Airframe Grading Parameters
 nextjs:
   metadata:
     title: Airframe Grading Parameters
-    description: Airframe-specific grading tolerances, pattern altitudes, approach speeds, sink rates, and touchdown criteria used by the RSO recovery daemon.
+    description: Complete airframe-specific RSO and LSO grading tolerances, pattern altitudes, break/turn altitudes, groove times, approach speeds, sink rates, and straight-in rules from gtfo-atc.
 ---
 
-{% callout title="Server-Side Dynamic Scaling" type="note" %}
-The Runway Safety Officer (RSO) daemon loads airframe profiles from individual JSON definitions. When an aircraft performs a recovery, its parameters (pattern limits, bank angles, glideslope angles, approach speed, touchdown tolerances, and float detection) scale automatically according to the airframe being flown.
+{% callout title="Synced to Live gtfo-atc Profiles" type="note" %}
+Both the **RSO** (`rso.py`) and **LSO** (`lso.py`) daemons load airframe profiles directly from `gtfo-atc/aircraft_params/*.json`. The tables below reflect every currently configured profile in the live grader.
 {% /callout %}
 
 ## Overview
 
-Different airframes have vastly distinct flight characteristics, wing loadings, landing gear structural limits, and recovery procedures. A naval fighter with heavy-duty carrier landing gear (such as the F-14 Tomcat or F/A-18C Hornet) is flown on-speed directly onto the runway without a traditional flare, whereas land-based fighters (such as the F-16C Viper or JF-17 Thunder) require a smooth flare and aerobraking rollout to protect lightweight gear and prevent bouncing.
-
-To ensure objective and fair grading across the entire fleet, the RSO grading engine evaluates each flight pass against tailored parameters:
+Different airframes have distinct wing loadings, landing gear limits, and recovery profiles. Heavy-duty carrier gear (`flared_landing: false`) expects a firm, on-speed arrival with no flare, while flared land-based aircraft (`flared_landing: true`) cushion sink rate over the threshold.
 
 {% quick-links %}
-  {% quick-link title="Default / Baseline Profile" description="Universal fallback tolerances applied to standard aircraft and unconfigured airframes." href="/docs/procedures/airfield-operations/rso-grading/airframes/default" icon="charter" /%}
-  {% quick-link title="F-14 Tomcat Series" description="Carrier gear, 800–2,500 ft pattern, 90° max bank, 135 kt approach, wide spacing." href="/docs/procedures/airfield-operations/rso-grading/airframes/f-14" icon="lightbulb" /%}
-  {% quick-link title="F-16C Viper" description="Flared touchdown, 75° max bank, 145 kt approach, strict aerobraking profile." href="/docs/procedures/airfield-operations/rso-grading/airframes/f-16" icon="lightbulb" /%}
-  {% quick-link title="F/A-18C Hornet" description="Carrier gear, 800–2,500 ft pattern, 90° max bank, 138 kt approach, standard spacing." href="/docs/procedures/airfield-operations/rso-grading/airframes/fa-18" icon="lightbulb" /%}
-  {% quick-link title="JF-17 Thunder" description="Flared touchdown, 2.5° glidepath slope, 80° max bank, -40 fpm float threshold." href="/docs/procedures/airfield-operations/rso-grading/airframes/jf-17" icon="lightbulb" /%}
+  {% quick-link title="Default / Baseline Profile" description="Universal fallback (140 kt, 1,000–2,500 ft, 60° bank, flared)." href="/docs/procedures/airfield-operations/rso-grading/airframes/default" icon="charter" /%}
+  {% quick-link title="F-14 Tomcat Series" description="Carrier gear, 1.1–1.8 NM spacing, 90° bank, 132–134 kt, -1,250 fpm hard limit." href="/docs/procedures/airfield-operations/rso-grading/airframes/f-14" icon="lightbulb" /%}
+  {% quick-link title="F-16C Viper" description="Flared touchdown, 75° max bank, 145 kt approach, -50 fpm float limit." href="/docs/procedures/airfield-operations/rso-grading/airframes/f-16" icon="lightbulb" /%}
+  {% quick-link title="F/A-18C Hornet" description="Carrier gear, 1.0–1.8 NM spacing, 90° bank, 136 kt, -1,200 fpm hard limit." href="/docs/procedures/airfield-operations/rso-grading/airframes/fa-18" icon="lightbulb" /%}
+  {% quick-link title="JF-17 Thunder" description="Flared touchdown, 2.5° glidepath, 90° max bank, -40 fpm float limit." href="/docs/procedures/airfield-operations/rso-grading/airframes/jf-17" icon="lightbulb" /%}
 {% /quick-links %}
 
 ---
 
-## Airframe Parameters Master Matrix
+## RSO Airfield Parameters Master Matrix
 
-The table below summarizes the key grading parameters, target values, and tolerances across all currently configured aircraft profiles.
+All 14 JSON profiles currently loaded by `gtfo-atc/rso.py`:
 
-| Parameter | Standard / Default | F-14 Tomcat (A/B/BU) | F-16C Viper | F/A-18C Hornet | JF-17 Thunder |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Aircraft Type ID** | `DEFAULT` | `F-14A-135-GR` / `F-14B` / `F-14BU` | `F-16C_50` | `FA-18C_hornet` | `JF-17` |
-| **Touchdown Flare** | **Flared (Yes)** | **No Flare (Carrier Gear)** | **Flared (Yes)** | **No Flare (Carrier Gear)** | **Flared (Yes)** |
-| **Pattern Alt Range** | 1,000 – 2,500 ft | 800 – 2,500 ft | 1,000 – 2,500 ft | 800 – 2,500 ft | 1,000 – 2,500 ft |
-| **Downwind Spacing** | 0.7 – 2.0 NM | 0.8 – 2.2 NM | 0.7 – 2.0 NM | 0.7 – 2.0 NM | 0.7 – 2.0 NM |
-| **Max Turn Bank** | 60.0° | 90.0° | 75.0° | 90.0° | 80.0° |
-| **Max Turn G** | 3.5 G | 3.5 G | 3.5 G | 3.5 G | 3.5 G |
-| **Glidepath Angle** | 3.0° | 3.0° | 3.0° | 3.0° | **2.5°** |
-| **Target Approach Speed** | *Dynamic (Std ≤ 15 kt)* | **135.0 kt** (±15 kt) | **145.0 kt** (±15 kt) | **138.0 kt** (±15 kt) | *Dynamic (Std ≤ 15 kt)* |
-| **Hard Touchdown Limit** | -800 ft/min | **-900 ft/min** | -800 ft/min | **-900 ft/min** | -800 ft/min |
-| **Float Touchdown Limit** | > -70 ft/min | > -50 ft/min | > -50 ft/min | > -50 ft/min | **> -40 ft/min** |
-| **Target TDZ Range** | 3.0% – 25.0% | 3.0% – 25.0% | 3.0% – 25.0% | 3.0% – 25.0% | 3.0% – 25.0% |
-| **Deep TDZ Limit** | > 40.0% | > 40.0% | > 40.0% | > 40.0% | > 40.0% |
+| Aircraft Profile | Straight-In | Flared | Pattern Alt (ft) | Spacing (NM) | Max Bank / G | Glidepath | Lineup RMS | Final Target Spd | Sink Rate (Float / Hard fpm) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Default** (`default.json`) | No | Yes | 1,000–2,500 (nom 1,500) | 0.7–2.0 | 60° / 3.5 G | 3.0° | 30 m | 140 kt | −100 / −800 |
+| **A-4E-C Skyhawk** | No | No | 1,000–2,500 (nom 1,500) | 0.9–1.5 | 45° / 3.0 G | 3.0° | 25 m | 125 kt | −150 / −1,100 |
+| **AV-8B Harrier II** | No | No | 1,000–2,500 (nom 1,500) | 0.9–1.5 | 45° / 3.0 G | 3.0° | 25 m | 120 kt | −100 / −900 |
+| **C-130J-30** | **Yes** | No | 1,000–2,500 (nom 1,500) | 0.7–2.0 | 60° / 2.0 G | 3.0° | 30 m | 145 kt | −100 / −500 |
+| **F-100D Super Sabre** | No | Yes | 1,000–2,500 (nom 1,500) | 0.7–2.0 | 60° / 3.5 G | 3.0° | 30 m | 140 kt | −100 / −800 |
+| **F-104G Starfighter** | No | Yes | 1,000–2,500 (nom 1,500) | 0.7–2.0 | 60° / 3.5 G | 3.0° | 30 m | 140 kt | −100 / −800 |
+| **F-14A-135-GR** | No | No | 1,000–2,500 (nom 1,500) | 1.1–1.8 | 90° / 3.0 G | 3.0° | 25 m | 134 kt | −150 / −1,250 |
+| **F-14B / F-14BU** | No | No | 1,000–2,500 (nom 1,500) | 1.1–1.8 | 90° / 3.0 G | 3.0° | 25 m | 132 kt | −150 / −1,250 |
+| **F-16C Viper** | No | Yes | 1,000–2,500 (nom 2,500) | 0.7–2.0 | 75° / 3.5 G | 3.0° | 30 m | 145 kt | −50 / −800 |
+| **F4U-1D Corsair** | No | Yes | 800–1,500 (nom 1,000) | 0.8–1.4 | 45° / 3.0 G | 3.0° | 25 m | 95 kt | −100 / −1,000 |
+| **F/A-18C Hornet** | No | No | 1,000–2,500 (nom 1,500) | 1.0–1.8 | 90° / 3.0 G | 3.0° | 25 m | 136 kt | −150 / −1,200 |
+| **JF-17 Thunder** | No | Yes | 1,000–2,500 (nom 2,500) | 0.7–2.0 | 90° / 3.5 G | **2.5°** | 30 m | *Dynamic (σ ≤ 15 kt)* | −40 / −800 |
+| **Su-33 Flanker-D** | No | No | 1,000–2,500 (nom 1,500) | 1.0–1.8 | 45° / 3.0 G | 3.0° | 25 m | 130 kt | −150 / −1,200 |
+
+### Shared RSO Tolerances (unless noted above)
+
+- **Downwind Alt Tolerance**: `±300 ft` (`±250 ft` on **F4U-1D**)
+- **Downwind Alt Max Std Dev**: `75 ft` (`150 ft` on **F-100D** & **F-104G**)
+- **Downwind Alt Max Spread**: `250 ft`
+- **Upwind Alt Max Std Dev**: `80 ft` (`150 ft` on **F-100D** & **F-104G**)
+- **Upwind Alt Max Spread**: `250 ft`
+- **Crosswind Alt Max Spread**: `500 ft`
+- **Base Balloon Tolerance**: `150 ft`
+- **Threshold Crossing Height (TCH)**: `50 ft`
+- **Glidepath Tolerance / RMS**: `±80 ft` mean / `50 ft` RMS
+- **Final Lineup Mean Tolerance**: `±15.0 m`
+- **Final Speed Max Std Dev**: `15.0 kts`
+- **Touchdown Centerline Tolerance**: `±15.0 m`
+- **TDZ Range**: `3.0% – 25.0%` target (`> 40.0%` deep / waveoff)
+
+---
+
+## LSO Carrier Parameters Reference
+
+Profiles in `gtfo-atc/aircraft_params/` that define carrier recovery targets (`lso.py`). **Straight-in approaches are never permitted on carriers** (`WO(NP)` = `0.0 pts`).
+
+| Aircraft Profile | Initial Alt / Spd | Break Alt | Downwind Alt | 90° / 45° Turn Alt | Groove Time | Target Sink Rate | Tailhook Aft |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Default** | 800 ft / 350 kt | 600 ft | 600 ft | 450 ft / 360 ft | 15–18 s | −700 fpm | 5.5 m |
+| **F/A-18C Hornet** | 800 ft / 350 kt | 800 ft | 550 ft | 450 ft / 360 ft | 15–18 s | −700 fpm | 5.2 m |
+| **F-14A-135-GR** | 800 ft / 350 kt | 800 ft | 550 ft | 450 ft / 360 ft | 15–18 s | −720 fpm | 9.5 m |
+| **F-14B / F-14BU** | 800 ft / 350 kt | 800 ft | 550 ft | 450 ft / 360 ft | 15–18 s | −720 fpm | 9.5 m |
+| **A-4E-C Skyhawk** | 800 ft / 300 kt | 600 ft | 600 ft | 450 ft / 360 ft | 15–18 s | −650 fpm | *default* |
+| **AV-8B Harrier II** | 800 ft / 300 kt | 600 ft | 600 ft | 450 ft / 360 ft | 15–18 s | −600 fpm | *default* |
+| **Su-33 Flanker-D** | 800 ft / 350 kt | 600 ft | 600 ft | 450 ft / 360 ft | 15–18 s | −700 fpm | *default* |
+| **F4U-1D Corsair** | 800 ft / 200 kt | 600 ft | 600 ft | 400 ft / 300 ft | **12–18 s** | −500 fpm | *default* |
+
+*(All carrier altitudes are above deck elevation. `F-100D` and `F-104G` also inherit the default carrier fields in JSON but are land-based fighters.)*
 
 ---
 
 ## Core Grading Differences Explained
 
-### 1. Carrier Gear vs. Flared Touchdown Engine (`flared_landing`)
+### 1. Flared vs. Non-Flared Recovery (`flared_landing`)
 
-- **Carrier Gear (`flared_landing: false`)**: Used by the **F-14 Tomcat** and **F/A-18C Hornet**. These aircraft have robust trailing-link or high-energy absorption landing gear. The pilot is expected to fly the aircraft on-speed directly onto the runway touchdown zone without leveling off to float.
-  - **Float Penalty (`FLT` / -0.2 pts)**: Always triggers if wheel contact sink rate is shallower than **-50 ft/min**, regardless of where on the runway the touchdown occurs.
-  - **Hard Landing (`HRD` / -0.5 pts)**: Triggers if sink rate exceeds **-900 ft/min**.
-- **Flared Landing (`flared_landing: true`)**: Used by the **F-16C Viper**, **JF-17 Thunder**, and the **Default** profile.
-  - **Float Penalty (`FLT` / -0.2 pts)**: Floating is permitted near the runway threshold to bleed off energy. However, if the pilot floats excessively and touches down **past the target Touchdown Zone** (long/deep, > 25% of runway length) with a very flat sink rate (shallower than -40 to -70 ft/min), `FLT` is assessed.
-  - **Hard Landing (`HRD` / -0.5 pts)**: Triggers if sink rate exceeds **-800 ft/min**.
+- **Non-Flared (`flared_landing: false`)**: Used by naval airframes (`F-14`, `F/A-18C`, `A-4E-C`, `AV-8B`, `Su-33`) and **`C-130J-30`**.
+  - **Float (`FLT`, −0.2 pts)**: Always triggers when sink rate is shallower than `sink_rate_float_fpm` (`−100` to `−150 fpm`).
+  - **Hard Landing (`HRL`, −0.8 pts)**: Triggers when sink rate is steeper than `sink_rate_hard_fpm` (`−500 fpm` on `C-130J-30`, `−900 fpm` on `AV-8B`, `−1,100 fpm` on `A-4E-C`, `−1,200 fpm` on `F/A-18C`/`Su-33`, `−1,250 fpm` on `F-14`).
+- **Flared (`flared_landing: true`)**: Used by `F-16C`, `JF-17`, `F-100D`, `F-104G`, `F4U-1D`, and `default`.
+  - **Float (`FLT`, −0.2 pts)**: Only triggers if the aircraft lands **`LONG`** or **`DEEP`** (`> 25%` of runway) with a flat sink rate shallower than `sink_rate_float_fpm`.
+  - **Balloon (`BLN`, −0.2 pts)**: Triggers if flare climbs `> +150 fpm` right before touchdown.
+  - **Hard Landing (`HRL`, −0.8 pts)**: Triggers steeper than `−800 fpm` (`−1,000 fpm` on `F4U-1D`).
 
-### 2. Pattern Altitudes & Spacing
+### 2. Straight-In Authorization (`allow_straight_in`)
 
-- **Tactical Altitudes (800–2,500 ft)**: Naval fighters (Tomcat, Hornet) support shore-based tactical break patterns down to 800 ft AGL without receiving altitude excursion penalties (`LO(DW)` / `LO(UW)`).
-- **Standard Altitudes (1,000–2,500 ft)**: Air Force fighters and the Default profile expect pattern legs to remain above 1,000 ft AGL.
-- **Turn Spacing**: The F-14 is allowed up to **2.2 NM** downwind lateral displacement to accommodate wide turning radiuses with wings swept forward during dirty configuration.
+- **`C-130J-30` (`true`)**: Straight-in approaches are tagged **`[STR]`** and Final + Touchdown are re-weighted to the full `5.0` scale.
+- **All other airframes (`false`)**: Straight-in approaches on RSO are tagged **`NO-PAT`** (forfeiting the `2.0` Downwind + Turn points). On LSO carrier passes, straight-ins are forced **`WO` (`0.0 pts`, `WO(NP)`)**.
 
-### 3. Final Approach Speeds & Consistency
+### 3. Special Airframe Allowances
 
-- **Nominal Speed Targets**: Airframes with calibrated weight ranges (F-14 @ 135 kt, F-16 @ 145 kt, F/A-18 @ 138 kt) are graded on maintaining nominal approach airspeed within ±15 knots.
-- **Speed Consistency (Standard Deviation)**: For airframes without a fixed nominal target (Default and JF-17), the engine evaluates speed stability—penalizing erratic throttle pumping or airspeed instability exceeding a 15-knot standard deviation (`NER(SPD)`).
-
-### 4. Glidepath Angles
-
-- **Standard 3.0° Glideslope**: Applied to most aircraft, aligned with standard ILS / PAPI glideslope geometry.
-- **2.5° Glideslope**: Configured specifically for the **JF-17 Thunder** to match standard PAC/CAC recovery procedures.
+- **`F-100D` & `F-104G`**: Relaxed downwind/upwind altitude standard deviation limit (`150 ft` vs `75/80 ft`).
+- **`JF-17`**: Shallower **`2.5°`** final glidepath, **`90°`** max turn bank, and **`−40 fpm`** float threshold.
+- **`F4U-1D`**: Lower pattern altitude corridor (`800 – 1,500 ft`), `±250 ft` downwind tolerance, `95 kt` target speed, `400/300 ft` carrier turn altitudes, and `12–18 s` groove time window.
 
 ---
 
-## Scoring System Weight Distribution
+## RSO Scoring System Weight Distribution
 
-Regardless of airframe profile, the RSO grading engine distributes the 5.0 total points across four distinct phases of the recovery:
+Across all airframes, RSO distributes the `5.0` maximum points across four phases:
 
-| Phase | Max Points | Monitored Parameters & Deductions |
+| Phase | Max Points | Monitored Parameters |
 | :--- | :---: | :--- |
-| **Downwind & Pattern Legs** | **1.0 pt** | Altitude stability, downwind displacement/spacing, leg height consistency. |
-| **Turn Dynamics** | **1.0 pt** | Bank angle limits (60°–90° per airframe), G load (≤ 3.5 G), base ballooning. |
-| **Final Approach** | **1.5 pts** | Glideslope tracking (3.0° / 2.5°), centerline lineup, speed stability, TCH (50 ft). |
-| **Touchdown** | **1.5 pts** | TDZ longitudinal position (3%–25%), centerline alignment (≤ 15 m), sink rate. |
-| **Total Possible** | **5.0 pts** | Combined recovery score mapped to Letter Grades (`OK`, `(OK)`, `---`, `CUT`). |
+| **Downwind & Pattern Legs** | **1.0 pt** | Altitude corridor, stability (std dev & spread), lateral spacing. |
+| **Turn Dynamics** | **1.0 pt** | Bank angle limit (`45°–90°`), G load (`≤ 2.0–3.5 G`), crosswind spread, base ballooning. |
+| **Final Approach** | **1.5 pts** | Glideslope (`3.0°` / `2.5°`), centerline lineup, wander, speed stability, TCH (`50 ft`). |
+| **Touchdown** | **1.5 pts** | TDZ longitudinal position (`3%–25%`), centerline offset (`≤ 15 m`), sink rate, bounces. |
+| **Total Possible** | **5.0 pts** | Mapped to `_OK_`, `OK`, `(OK)`, `--`, `WO`, `C`. |
