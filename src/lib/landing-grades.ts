@@ -440,7 +440,7 @@ const LSO_DEVIATIONS: Record<
 }
 
 const LSO_STEP_LABELS: Record<string, string> = {
-  X: 'at the start (X: −1,400 m to −1,000 m)',
+  X: 'at the start (X: −2,000 m to −1,000 m, from wings-level)',
   IM: 'in the middle (IM: −1,000 m to −500 m)',
   IC: 'in close (IC: −500 m to −150 m)',
   AR: 'at the ramp (AR: −150 m to 0 m)',

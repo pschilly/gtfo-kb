@@ -28,11 +28,11 @@ Every pass **starts at `5.0` points**. Penalties are subtracted for wire positio
 
 ## Groove Evaluation Segments
 
-The LSO evaluates your stabilized approach inside the **groove window**, which begins **`1,400 m` (~0.75 NM)** astern of the target arresting wire (`#3`) along the Final Bearing (`rx` = negative astern, `0` = target wire):
+The LSO evaluates your stabilized approach inside the **groove window**, which begins when the aircraft rolls **wings-level (`|bank| ≤ 10°` for 2 consecutive samples)** on the contiguous final approach (capped at **`2,500 m`** astern of wire `#3`, where `rx` = negative astern, `0` = target wire):
 
 | Segment | Distance from Wire #3 (`rx`) | Name | What Is Graded |
 | :---: | :---: | :--- | :--- |
-| `X` | `−1,400 m` to `−1,000 m` *(checks −2,000 m to −1,000 m)* | **At the Start** | Initial groove capture: average lineup (`ry`) and glideslope error. |
+| `X` | `−2,000 m` to `−1,000 m` *(from wings-level rollout)* | **At the Start** | Initial groove capture: average lineup (`ry`) and glideslope error. |
 | `IM` | `−1,000 m` to `−500 m` | **In the Middle** | Mid-groove stability: average lineup and glideslope error. |
 | `IC` | `−500 m` to `−150 m` | **In Close** | Close approach: average lineup and glideslope error. |
 | `AR` | `−150 m` to `0 m` | **At the Ramp** | Final segment over the ramp to wire #3. |
@@ -86,7 +86,7 @@ On wire-equipped carriers (`num_wires > 0`, non-LHA), hook position is kinematic
 
 ### C. Groove Timing Calls
 
-Groove time is measured from the first contiguous groove point within `1,400 m` of wire #3 to touchdown.
+Groove time is measured from the first sustained **wings-level** entry (`|bank| ≤ 10°` for 2 consecutive samples) on the contiguous final approach (capped at `2,500 m` astern of wire #3) through touchdown. Brief mid-groove lineup corrections do not reset the timer.
 
 | Call | Condition | Deduction |
 | :---: | :--- | :---: |
@@ -153,7 +153,7 @@ All carrier-capable profiles in `gtfo-atc/aircraft_params/` specify the followin
 1. **Fly a complete overhead pattern** — never fly a straight-in (triggers `WO(NP)` = `0.0`).
 2. **Hold downwind altitude within `±150 ft`** of your airframe's `downwind_alt_ft` (typically `550–600 ft` above deck).
 3. **Keep break and base bank angles** at or below your airframe's `max_turn_bank_deg` (`90°` for F-14/F/A-18, `45°` for A-4E/AV-8B/Su-33/F4U-1D).
-4. **Hit the groove window** — roll out at `~0.75 NM` (`1,400 m`) astern and spend **`15–18 seconds`** in the groove (`12–18 s` for F4U-1D).
+4. **Hit the groove window** — time your 180° turn so you roll wings-level (`|bank| ≤ 10°`) with **`15–18 seconds`** to touchdown (`12–18 s` for F4U-1D). At typical DCS Case I closing speeds (~100–110 kts over deck), that is usually around **`0.45–0.55 NM` (`~850–1,000 m`)** astern rather than rolling out early at `0.75–0.9 NM`.
 5. **Stay on lineup & glideslope** in every segment (`X`, `IM`, `IC`, `AR`): keep average lateral offset within **`±2.5 m`** and altitude error between **`−20 ft` and `+25 ft`**.
 6. **Catch the 3-wire** (`±6.1 m` of wire #3) with a firm, controlled no-flare sink rate between `sink_rate_float_fpm` and `sink_rate_hard_fpm`, within **`±6.0 m`** of deck centerline.
 
